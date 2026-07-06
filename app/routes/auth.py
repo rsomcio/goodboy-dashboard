@@ -2,7 +2,7 @@
 
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import RedirectResponse
 from pydantic import BaseModel
 
@@ -10,6 +10,7 @@ from app.auth.google import (
     build_authorization_url,
     clear_state_cookie,
     exchange_code,
+    set_state_cookie,
     verify_id_token,
     verify_oauth_state,
 )
@@ -28,14 +29,12 @@ class UserMe(BaseModel):
 
 
 @router.get("/login")
-async def login(response: Response) -> RedirectResponse:
+async def login() -> RedirectResponse:
     """Kick off Google OAuth flow. Redirects browser to Google's consent screen."""
-    auth_url = build_authorization_url(response)
+    auth_url, state = build_authorization_url()
     redirect = RedirectResponse(url=auth_url, status_code=302)
-    # Copy the state cookie set on `response` onto the redirect response.
-    for header_name, header_value in response.headers.items():
-        if header_name.lower() == "set-cookie":
-            redirect.headers.append(header_name, header_value)
+    # Set the state cookie directly on the redirect response - no copying needed.
+    set_state_cookie(redirect, state)
     return redirect
 
 
@@ -84,8 +83,6 @@ async def me(user_id: str = Depends(get_session_user_id)) -> UserMe:
     """Return the currently authenticated user. Used by the frontend auth guard."""
     user = await get_user_by_id(user_id)
     if user is None:
-        from fastapi import HTTPException
-
         raise HTTPException(status_code=401, detail="User not found")
     return UserMe(**user)
 

@@ -28,9 +28,26 @@ def _redirect_uri() -> str:
     return f"{settings.app_base_url}/api/auth/callback"
 
 
-def build_authorization_url(response: Response) -> str:
-    """Generate state, store in HttpOnly cookie, return Google redirect URL."""
+def build_authorization_url() -> tuple[str, str]:
+    """Generate a state token and the Google authorization URL.
+
+    Returns (auth_url, state) - the caller is responsible for setting
+    the state cookie on the response so it lands on the correct response object.
+    """
     state = secrets.token_urlsafe(32)
+    params = {
+        "response_type": "code",
+        "client_id": settings.google_client_id,
+        "redirect_uri": _redirect_uri(),
+        "scope": _SCOPES,
+        "state": state,
+        "access_type": "online",
+    }
+    return f"{_GOOGLE_AUTH_URL}?{urlencode(params)}", state
+
+
+def set_state_cookie(response: Response, state: str) -> None:
+    """Store the OAuth state value in a short-lived HttpOnly cookie."""
     response.set_cookie(
         key=_STATE_COOKIE,
         value=state,
@@ -40,15 +57,6 @@ def build_authorization_url(response: Response) -> str:
         samesite="lax",
         path="/",
     )
-    params = {
-        "response_type": "code",
-        "client_id": settings.google_client_id,
-        "redirect_uri": _redirect_uri(),
-        "scope": _SCOPES,
-        "state": state,
-        "access_type": "online",
-    }
-    return f"{_GOOGLE_AUTH_URL}?{urlencode(params)}"
 
 
 def verify_oauth_state(request: Request, returned_state: str) -> None:
