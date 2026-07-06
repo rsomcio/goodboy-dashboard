@@ -1,9 +1,16 @@
 import { useFetch } from '../hooks/useFetch'
-import { api } from '../lib/api'
+import { api, type DashboardFilterParams } from '../lib/api'
 import { TopItemsList } from './TopItemsList'
 
-export function TopItemsCard() {
-  const { data: items, loading } = useFetch(() => api.getTopItems(5), [])
+interface TopItemsCardProps {
+  filters: DashboardFilterParams
+}
+
+export function TopItemsCard({ filters }: TopItemsCardProps) {
+  const { data: items, loading } = useFetch(
+    () => api.getTopItems({ limit: 5, startDate: filters.startDate, endDate: filters.endDate, device: filters.device }),
+    [filters.startDate, filters.endDate, filters.device],
+  )
 
   return (
     <div className="card list-card">

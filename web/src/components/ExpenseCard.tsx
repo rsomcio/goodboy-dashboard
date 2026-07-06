@@ -1,18 +1,31 @@
+import { useState } from 'react'
 import { ArrowUpRight, ArrowDownRight, Info } from 'lucide-react'
 import { useFetch } from '../hooks/useFetch'
-import { api } from '../lib/api'
-import { formatCents, formatPct, formatShortDate, trendFromPct } from '../lib/format'
+import { api, type DashboardFilterParams } from '../lib/api'
+import { formatCents, formatExactCentsWithCommas, formatPct, formatShortDate, trendFromPct } from '../lib/format'
 
-export function ExpenseCard() {
-  const { data: stats } = useFetch(() => api.getDashboardStats(), [])
-  const { data: trend, loading } = useFetch(() => api.getRevenueTrend(30), [])
+interface ExpenseCardProps {
+  filters: DashboardFilterParams
+}
+
+export function ExpenseCard({ filters }: ExpenseCardProps) {
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
+
+  const { data: stats } = useFetch(
+    () => api.getDashboardStats(filters),
+    [filters.startDate, filters.endDate, filters.device],
+  )
+  const { data: trend, loading } = useFetch(
+    () => api.getRevenueTrend({ startDate: filters.startDate, endDate: filters.endDate, device: filters.device }),
+    [filters.startDate, filters.endDate, filters.device],
+  )
 
   const points = trend ?? []
   const maxValue = Math.max(1, ...points.map((d) => d.revenue_cents))
 
   const historyRows = [
     {
-      label: 'Last 7 Days',
+      label: 'Selected Period',
       value: stats ? formatCents(stats.total_revenue_cents) : '—',
       change: stats?.revenue_change_pct != null ? formatPct(stats.revenue_change_pct) : null,
       trend: trendFromPct(stats?.revenue_change_pct ?? null),
@@ -25,7 +38,7 @@ export function ExpenseCard() {
         <h3>Revenue</h3>
         <span className="expense-note">
           <Info size={13} />
-          Daily revenue, last 30 days
+          Daily revenue, selected period
         </span>
       </div>
 
@@ -54,10 +67,23 @@ export function ExpenseCard() {
           <div className="chart-bars">
             {loading && <p className="stat-label">Loading…</p>}
             {!loading &&
-              points.map((d) => (
-                <div className="chart-bar-col" key={d.date}>
+              points.map((d, i) => (
+                <div
+                  className="chart-bar-col"
+                  key={d.date}
+                  onMouseEnter={() => setHoveredIndex(i)}
+                  onMouseLeave={() => setHoveredIndex(null)}
+                >
+                  {hoveredIndex === i && (
+                    <div className="chart-tooltip">
+                      <span className="chart-tooltip-date">{formatShortDate(d.date)}</span>
+                      <span className="chart-tooltip-value">
+                        {formatExactCentsWithCommas(d.revenue_cents)}
+                      </span>
+                    </div>
+                  )}
                   <div
-                    className="chart-bar"
+                    className={`chart-bar${hoveredIndex === i ? ' chart-bar-hovered' : ''}`}
                     style={{ height: `${(d.revenue_cents / maxValue) * 100}%` }}
                   />
                 </div>

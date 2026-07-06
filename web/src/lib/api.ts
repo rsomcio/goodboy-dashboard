@@ -121,6 +121,12 @@ export interface CustomersParams {
   offset: number
 }
 
+export interface DashboardFilterParams {
+  startDate?: string
+  endDate?: string
+  device?: string
+}
+
 async function fetchJson<T>(path: string): Promise<T> {
   const res = await fetch(`/api${path}`)
   if (!res.ok) {
@@ -130,12 +136,30 @@ async function fetchJson<T>(path: string): Promise<T> {
 }
 
 export const api = {
-  getDashboardStats: () => fetchJson<DashboardStats>('/dashboard/stats'),
-  getRevenueTrend: (days = 30) =>
-    fetchJson<RevenueTrendPoint[]>(`/dashboard/revenue-trend?days=${days}`),
+  getDashboardStats: ({ startDate, endDate, device }: DashboardFilterParams = {}) => {
+    const params = new URLSearchParams()
+    if (startDate) params.set('start_date', startDate)
+    if (endDate) params.set('end_date', endDate)
+    if (device) params.set('device', device)
+    const query = params.toString()
+    return fetchJson<DashboardStats>(`/dashboard/stats${query ? `?${query}` : ''}`)
+  },
+  getRevenueTrend: ({ days = 30, startDate, endDate, device }: DashboardFilterParams & { days?: number } = {}) => {
+    const params = new URLSearchParams({ days: String(days) })
+    if (startDate) params.set('start_date', startDate)
+    if (endDate) params.set('end_date', endDate)
+    if (device) params.set('device', device)
+    return fetchJson<RevenueTrendPoint[]>(`/dashboard/revenue-trend?${params.toString()}`)
+  },
   getRecentOrders: (limit = 10) =>
     fetchJson<RecentOrder[]>(`/dashboard/recent-orders?limit=${limit}`),
-  getTopItems: (limit = 5) => fetchJson<TopItem[]>(`/dashboard/top-items?limit=${limit}`),
+  getTopItems: ({ limit = 5, startDate, endDate, device }: DashboardFilterParams & { limit?: number } = {}) => {
+    const params = new URLSearchParams({ limit: String(limit) })
+    if (startDate) params.set('start_date', startDate)
+    if (endDate) params.set('end_date', endDate)
+    if (device) params.set('device', device)
+    return fetchJson<TopItem[]>(`/dashboard/top-items?${params.toString()}`)
+  },
   getRecentPayments: (limit = 10) =>
     fetchJson<RecentPayment[]>(`/dashboard/recent-payments?limit=${limit}`),
   getOrderDetails: ({ startDate, endDate, device, limit, offset }: OrderDetailsParams) => {

@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, Query
 
 from app.auth.session import get_session_user_id
@@ -24,15 +26,22 @@ router = APIRouter(
 
 
 @router.get("/stats", response_model=DashboardStats)
-async def stats_endpoint() -> DashboardStats:
-    return DashboardStats(**await get_stats())
+async def stats_endpoint(
+    start_date: datetime | None = Query(None),
+    end_date: datetime | None = Query(None),
+    device: str | None = Query(None),
+) -> DashboardStats:
+    return DashboardStats(**await get_stats(start_date=start_date, end_date=end_date, device=device))
 
 
 @router.get("/revenue-trend", response_model=list[RevenueTrendPoint])
 async def revenue_trend_endpoint(
     days: int = Query(30, ge=1, le=90),
+    start_date: datetime | None = Query(None),
+    end_date: datetime | None = Query(None),
+    device: str | None = Query(None),
 ) -> list[RevenueTrendPoint]:
-    rows = await get_revenue_trend(days=days)
+    rows = await get_revenue_trend(days=days, start_date=start_date, end_date=end_date, device=device)
     return [RevenueTrendPoint(**row) for row in rows]
 
 
@@ -47,8 +56,11 @@ async def recent_orders_endpoint(
 @router.get("/top-items", response_model=list[TopItem])
 async def top_items_endpoint(
     limit: int = Query(5, ge=1, le=20),
+    start_date: datetime | None = Query(None),
+    end_date: datetime | None = Query(None),
+    device: str | None = Query(None),
 ) -> list[TopItem]:
-    rows = await get_top_items(limit=limit)
+    rows = await get_top_items(limit=limit, start_date=start_date, end_date=end_date, device=device)
     return [TopItem(**row) for row in rows]
 
 

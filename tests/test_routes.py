@@ -13,7 +13,7 @@ def test_version(client) -> None:
 def test_dashboard_stats(client, monkeypatch) -> None:
     from app.routes import dashboard as dashboard_routes
 
-    async def fake_get_stats():
+    async def fake_get_stats(start_date=None, end_date=None, device=None):
         return {
             "total_revenue_cents": 736218,
             "revenue_change_pct": -63.0,
@@ -37,10 +37,44 @@ def test_dashboard_stats(client, monkeypatch) -> None:
     assert body["failed_payments_change_pct"] is None
 
 
+def test_dashboard_stats_with_filters(client, monkeypatch) -> None:
+    from app.routes import dashboard as dashboard_routes
+
+    captured = {}
+
+    async def fake_get_stats(start_date=None, end_date=None, device=None):
+        captured["start_date"] = start_date
+        captured["end_date"] = end_date
+        captured["device"] = device
+        return {
+            "total_revenue_cents": 100000,
+            "revenue_change_pct": None,
+            "total_orders": 50,
+            "orders_change_pct": None,
+            "avg_order_value_cents": 2000,
+            "aov_change_pct": None,
+            "total_customers": 30,
+            "new_customers_this_week": 5,
+            "failed_payments": 0,
+            "failed_payments_change_pct": None,
+        }
+
+    monkeypatch.setattr(dashboard_routes, "get_stats", fake_get_stats)
+
+    resp = client.get(
+        "/api/dashboard/stats",
+        params={"start_date": "2026-06-01T00:00:00Z", "end_date": "2026-06-30T00:00:00Z", "device": "iPad"},
+    )
+    assert resp.status_code == 200
+    assert captured["device"] == "iPad"
+    assert captured["start_date"] is not None
+    assert captured["end_date"] is not None
+
+
 def test_dashboard_top_items(client, monkeypatch) -> None:
     from app.routes import dashboard as dashboard_routes
 
-    async def fake_get_top_items(limit: int = 5):
+    async def fake_get_top_items(limit: int = 5, start_date=None, end_date=None, device=None):
         return [{"name": "Margherita", "quantity_sold": 71.0, "revenue_cents": 137517}]
 
     monkeypatch.setattr(dashboard_routes, "get_top_items", fake_get_top_items)
@@ -49,6 +83,23 @@ def test_dashboard_top_items(client, monkeypatch) -> None:
     assert resp.status_code == 200
     body = resp.json()
     assert body[0]["name"] == "Margherita"
+
+
+def test_dashboard_top_items_with_filters(client, monkeypatch) -> None:
+    from app.routes import dashboard as dashboard_routes
+
+    captured = {}
+
+    async def fake_get_top_items(limit: int = 5, start_date=None, end_date=None, device=None):
+        captured["device"] = device
+        captured["start_date"] = start_date
+        return []
+
+    monkeypatch.setattr(dashboard_routes, "get_top_items", fake_get_top_items)
+
+    resp = client.get("/api/dashboard/top-items", params={"device": "iPad"})
+    assert resp.status_code == 200
+    assert captured["device"] == "iPad"
 
 
 def test_order_not_found(client, monkeypatch) -> None:
