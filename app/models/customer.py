@@ -19,3 +19,16 @@ class CustomerListResponse(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class CustomerOrderRow(BaseModel):
+    id: str
+    created_at: datetime | None
+    total_money_cents: int | None
+    state: str | None
+    item_count: int
+
+
+class CustomerDetail(CustomerResponse):
+    orders: list[CustomerOrderRow]
+    total_spend_cents: int

@@ -84,6 +84,43 @@ export interface OrderTotalsParams {
   device?: string
 }
 
+export interface CustomerRow {
+  id: string
+  given_name: string | null
+  family_name: string | null
+  email_address: string | null
+  phone_number: string | null
+  company_name: string | null
+  local_created_at: string | null
+  is_active: boolean | null
+}
+
+export interface CustomerListResponse {
+  items: CustomerRow[]
+  total: number
+  limit: number
+  offset: number
+}
+
+export interface CustomerOrderRow {
+  id: string
+  created_at: string | null
+  total_money_cents: number | null
+  state: string | null
+  item_count: number
+}
+
+export interface CustomerDetail extends CustomerRow {
+  orders: CustomerOrderRow[]
+  total_spend_cents: number
+}
+
+export interface CustomersParams {
+  search?: string
+  limit: number
+  offset: number
+}
+
 async function fetchJson<T>(path: string): Promise<T> {
   const res = await fetch(`/api${path}`)
   if (!res.ok) {
@@ -123,4 +160,10 @@ export const api = {
     if (device) params.set('device', device)
     return fetchJson<TopItem[]>(`/orders/top-items?${params.toString()}`)
   },
+  getCustomers: ({ search, limit, offset }: CustomersParams) => {
+    const params = new URLSearchParams({ limit: String(limit), offset: String(offset) })
+    if (search) params.set('search', search)
+    return fetchJson<CustomerListResponse>(`/customers?${params.toString()}`)
+  },
+  getCustomerDetail: (id: string) => fetchJson<CustomerDetail>(`/customers/${id}`),
 }
